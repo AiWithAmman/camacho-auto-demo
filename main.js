@@ -5,6 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { buildCar } from './car.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -166,7 +167,7 @@ function start() {
   const corner = new THREE.Group(); scene.add(corner);
   const low = new THREE.Group(); corner.add(low);           // moves with the road
   const tire = new THREE.Group(), rim = new THREE.Group(), disc = new THREE.Group(), cal = new THREE.Group(), hub = new THREE.Group();
-  low.add(tire, rim, disc, cal, hub);
+  low.add(tire, rim, disc, cal, hub); tire.name = rim.name = disc.name = 'spin';
 
   /* tire */
   const side = [[0.972, 0.235], [0.965, 0.282], [0.92, 0.314], [0.86, 0.326], [0.79, 0.322], [0.735, 0.3], [0.7, 0.262]];
@@ -175,7 +176,7 @@ function start() {
     const left = right.map(p => [p[0], -p[1]]).reverse();
     mesh(latheX(left.concat(right, [[0.7, 0.23], [0.78, 0.25], [0.88, 0.255], [0.93, 0.2], [0.935, 0], [0.93, -0.2], [0.88, -0.255], [0.78, -0.25], [0.7, -0.23], [0.7, -0.262]]), 200), M.rubber, tire);
     const N = 66, rows = [[0, 0.07, 0, 0.98], [0.098, 0.086, 0.38, 0.98], [-0.098, 0.086, 0.38, 0.98], [0.198, 0.078, -0.3, 0.979], [-0.198, 0.078, -0.3, 0.979], [0.262, 0.05, 0, 0.965], [-0.262, 0.05, 0, 0.965]];
-    const blocks = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, 0.06), M.rubber, N * rows.length);
+    const blocks = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 1, 0.06), M.rubber, N * rows.length);
     const o = new THREE.Object3D(); o.rotation.order = 'XYZ';
     rows.forEach((row, k) => {
       for (let i = 0; i < N; i++) {
@@ -313,8 +314,11 @@ function start() {
     for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.5; mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.12, 20), M.steel, coilTop, cx + Math.cos(a) * 0.185, 1.53, Math.sin(a) * 0.185); }
   }
 
+  const { car, spin: carSpin, flow, pipe } = buildCar(corner, M); scene.add(car);
+  const under = contact.clone(); under.material = contact.material.clone(); under.scale.set(8, 17, 1); under.position.set(-2.35, -0.998, -4.2); car.add(under);
+
   /* ==================== RUNNING FOUR-CYLINDER ==================== */
-  const engine = new THREE.Group(); engine.position.set(-11, -0.28, 0); scene.add(engine);
+  const engine = new THREE.Group(); engine.scale.setScalar(0.62); scene.add(engine);
   const crank = new THREE.Group(); engine.add(crank);
   const R = 0.2, L = 0.66, GAP = 0.6, cyl = [], phase = [0, PI, PI, 0], fire = [0, 3 * PI, PI, 2 * PI];
   {
@@ -384,28 +388,31 @@ function start() {
   /* ---------- one camera shot per section ---------- */
   const col = h => new THREE.Color(h);
   const shots = [
-    { p: [4.75, 0.36, 2.86], t: [0, 0.26, 0], bg: col(0xa3241a), tire: 0, rim: 0, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.35, bounce: 0 },
-    { p: [3.6, 1.75, 10.1], t: [0.5, 0.25, 0], bg: col(0x8a1c14), tire: 2.68, rim: 1.55, disc: 0.68, cal: 0.42, coil: -0.75, hub: 0, heat: 0, spin: 0.25, bounce: 0 },
-    { p: [2.35, 0.5, 1.75], t: [-0.02, 0.1, 0], bg: col(0x240a08), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 1, spin: 7, bounce: 0 },
-    { p: [-2.0, 1.5, 5.2], t: [-0.55, 0.62, 0], bg: col(0x174a66), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.2, bounce: 1 },
-    { p: [-9.1, 1.2, 5.6], t: [-11, 0.3, 0], bg: col(0x2c0d0a), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0, bounce: 0 },
-    { p: [5.1, 0.36, 2.15], t: [0, 0.26, 0], bg: col(0xa3241a), tire: 0, rim: 0, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.35, bounce: 0 }
-  ];
+    { p: [4.6, 4.5, 15.6], m: [5.9, 6.6, 13.6], t: [-3.35, 0.95, -4.2], mt: [-2.35, 0.95, -4.2], bg: col(0xa3241a), car: 0, cor: 0, eng: 0, sh: 9, spin: 0 },
+    { p: [5.4, 1.5, -23.8], m: [2.2, 2.9, -22.5], t: [-1.8, 0.45, -8.4], mt: [-2.6, 0.45, -8.4], bg: col(0x260a08), car: 0, cor: 0, eng: 0, sh: 9, spin: 0, hot: 1 },
+    { p: [-1.15, 1.0, 4.35], t: [-2.35, 0.5, 0.78], bg: col(0x2c0d0a), car: -48, cor: -48, eng: 0, sh: 3.6, spin: 0 },
+    { p: [3.6, 1.75, 10.1], t: [0.5, 0.25, 0], bg: col(0x8a1c14), car: -48, cor: 0, eng: -16, sh: 3.6, tire: 2.68, rim: 1.55, disc: 0.68, cal: 0.42, coil: -0.75, spin: 0.25 },
+    { p: [2.35, 0.5, 1.75], t: [-0.02, 0.1, 0], bg: col(0x240a08), car: -48, cor: 0, eng: -16, sh: 3.6, tire: 9, rim: 8, heat: 1, spin: 7 },
+    { p: [-2.0, 1.5, 5.2], t: [-0.55, 0.62, 0], bg: col(0x174a66), car: -48, cor: 0, eng: -16, sh: 3.6, tire: 9, rim: 8, spin: 0.2, bounce: 1 },
+    { p: [27.2, 4.6, 4.6], m: [11.6, 7.9, 12.5], t: [-2.35, 0.95, -3.8], mt: [-2.35, 0.95, -4.2], bg: col(0x8a1c14), car: 0, cor: 0, eng: 0, sh: 9, spin: 0 },
+    { p: [-10, 3.5, 15.9], m: [-10.4, 6.4, 13.2], t: [-1.9, 0.95, -4.2], mt: [-2.35, 0.95, -4.2], bg: col(0xa3241a), car: 0, cor: 0, eng: 0, sh: 9, spin: 0 }
+  ].map(s => Object.assign({ tire: 0, rim: 0, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, bounce: 0, hot: 0 }, s));
   const now = { p: new THREE.Vector3(), t: new THREE.Vector3(), bg: new THREE.Color() };
-  const keys = ['tire', 'rim', 'disc', 'cal', 'coil', 'hub', 'heat', 'spin', 'bounce'];
+  const keys = ['tire', 'rim', 'disc', 'cal', 'coil', 'hub', 'heat', 'spin', 'bounce', 'car', 'cor', 'eng', 'sh', 'hot'];
   const va = new THREE.Vector3(), vb = new THREE.Vector3();
   const blend = s => {
     const i = clamp(Math.floor(s), 0, shots.length - 2), k = ease(clamp(s - i)), a = shots[i], b = shots[i + 1];
-    now.p.lerpVectors(va.fromArray(a.p), vb.fromArray(b.p), k);
-    now.t.lerpVectors(va.fromArray(a.t), vb.fromArray(b.t), k);
-    if (i === 3) now.p.z += Math.sin(k * PI) * 1.2;
-    if (i === 4) now.p.z += Math.sin(k * PI) * 3;
+    now.p.lerpVectors(va.fromArray(small && a.m || a.p), vb.fromArray(small && b.m || b.p), k);
+    now.t.lerpVectors(va.fromArray(small && a.mt || a.t), vb.fromArray(small && b.mt || b.t), k);
+    if (i === 1) now.p.x += Math.sin(k * PI) * 5;
+    if (i === 5) now.p.z += Math.sin(k * PI) * 3;
     now.bg.lerpColors(a.bg, b.bg, k);
     keys.forEach(n => now[n] = a[n] + (b[n] - a[n]) * k);
   };
 
   /* ---------- layout and scroll ---------- */
   const sections = [...document.querySelectorAll('main section')];
+  const copies = sections.map(s => s.firstElementChild); let lift = 0.2;
   let W = 1, H = 1, spans = [], ratio = 1, small = false;
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
@@ -416,7 +423,7 @@ function start() {
     composer.setPixelRatio(ratio); composer.setSize(W, H); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false);
     camera.aspect = W / H;
     camera.setViewOffset(W, H, small ? 0 : -W * 0.2, small ? H * 0.2 : 0, W, H);
-    camera.updateProjectionMatrix();
+    camera.updateProjectionMatrix(); if (!small) copies.forEach(c => c.removeAttribute('style'));
     back.uniforms.res.value.set(W * ratio, H * ratio); back.uniforms.mid.value.set(small ? 0.5 : 0.7, small ? 0.7 : 0.52);
     spans = sections.map(s => [s.offsetTop, s.offsetTop + s.offsetHeight - H]);
   };
@@ -449,22 +456,23 @@ function start() {
     if (!calm) turn -= speed * dt;
     M.disc.emissiveIntensity = heat * heat * 2.1; ember.intensity = heat * heat * 5;
     tire.position.x = now.tire; rim.position.x = now.rim; disc.position.x = now.disc;
-    tire.rotation.x = rim.rotation.x = disc.rotation.x = turn;
+    tire.rotation.x = rim.rotation.x = disc.rotation.x = turn + now.cor;
     cal.position.set(now.cal * 1.6, now.cal * 0.9, now.cal * 0.7);
-    /* parts behind the wheel stay tucked in until it opens up */
-    const open = Math.max(0.001, ease(clamp(Math.min(cur, 5 - cur) * 2.6)));
-    coil.scale.setScalar(open); hub.scale.setScalar(open); arm.scale.setScalar(open); arm.position.set(-1.35 * open, -0.5 * open, 0);
-    contact.position.x = now.tire; contact.material.uniforms.o.value = 0.85 * clamp(1 - (now.tire - 2.6) / 2);
+    /* the rest of the car rolls off so one part can be shown alone */
+    car.position.z = now.car; car.visible = now.car > -44; carSpin.forEach(s => s[0].rotation.x = s[1] * now.car);
+    corner.position.z = now.cor; corner.visible = now.cor > -44;
+    pipe.emissiveIntensity = now.hot * 1.25; if (!calm) flow.offset.x -= dt * 0.4;
+    contact.visible = corner.visible; contact.position.z = now.cor; contact.position.x = now.tire; contact.material.uniforms.o.value = 0.85 * clamp(1 - (now.tire - 2.6) / 2);
     tire.visible = now.tire < 8.5; rim.visible = now.rim < 7.5;
 
     /* road bump */
     const b = T % 2.6, d = calm ? 0 : now.bounce * 0.13 * Math.exp(-b * 2.1) * Math.sin(b * 9.5);
     low.position.y = coilLow.position.y = d; arm.rotation.z = Math.asin(d / 1.13);
     spring.position.y = y0 + d; spring.scale.y = (y1 - y0 - d) / (y1 - y0);
-    coil.position.x = now.coil; corner.visible = now.p.x > -8.6;
+    coil.position.x = now.coil;
 
     /* engine */
-    engine.visible = now.p.x < -2.6;
+    engine.position.set(-2.35 + now.eng, 0.12, 0.78); engine.visible = now.eng > -14;
     if (engine.visible) {
       if (!calm) theta += dt * 5.2;
       crank.rotation.x = theta;
@@ -501,16 +509,23 @@ function start() {
     camera.position.y += sy * 0.5; camera.position.add(now.t); camera.position.y = Math.max(camera.position.y, -0.8);
     camera.lookAt(now.t); dome.position.copy(camera.position);
     back.uniforms.c.value.copy(now.bg); document.documentElement.style.background = '#' + now.bg.getHexString();
-    key.target.position.copy(now.t); key.position.copy(now.t).add(va.set(3.2, 6.5, 4.2));
+    const sh = now.sh, sc = key.shadow.camera; key.target.position.copy(now.t); key.position.copy(now.t).add(va.set(3.2, 6.5, 4.2).multiplyScalar(sh / 3.6));
+    sc.left = sc.bottom = -sh; sc.right = sc.top = sh; sc.far = 20 * sh / 3.6; sc.updateProjectionMatrix();
     floor.material.opacity = 0.42;
 
     /* part names, only while the corner is apart */
-    const show = small ? 0 : clamp(1 - Math.abs(cur - 1) * 5);
+    const show = small ? 0 : clamp(1 - Math.abs(cur - 3) * 5);
     tags.forEach(g => {
       g.el.style.opacity = show; if (!show) return;
       if (g.o === tire || g.o === rim || g.o === disc) vb.copy(g.v).add(g.o.position).applyMatrix4(low.matrixWorld); else g.o.localToWorld(vb.copy(g.v));
       vb.project(camera); g.el.style.transform = 'translate(' + ((vb.x + 1) / 2 * W).toFixed(1) + 'px,' + ((1 - vb.y) / 2 * H).toFixed(1) + 'px) translate(-50%,-50%)';
     });
+    /* on phones the text fades out before it can cross the picture */
+    if (small) {
+      const s = where(); let seen = 0;
+      copies.forEach((c, i) => { const o = clamp(1.2 - Math.abs(s - i) * 11); seen = Math.max(seen, o); c.style.opacity = o; c.style.visibility = o ? 'visible' : 'hidden'; });
+      lift += ((0.06 + 0.14 * seen) - lift) * (1 - Math.exp(-dt * 6)); camera.setViewOffset(W, H, 0, H * lift, W, H);
+    }
     composer.render(dt);
 
     /* drop resolution on slow devices instead of stuttering */
