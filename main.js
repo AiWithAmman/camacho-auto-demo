@@ -47,7 +47,7 @@ function start() {
     const room = new THREE.Scene();
     room.add(new THREE.Mesh(new THREE.BoxGeometry(24, 14, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.1, 0.085, 0.08), side: THREE.BackSide })));
     const box = (w, h, x, y, z, power, tint = 0xffffff) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(power), side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(power * 0.55), side: THREE.DoubleSide }));
       m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m);
     };
     box(9, 4, 0, 6.5, 1, 9);
@@ -58,14 +58,15 @@ function start() {
     box(8, 3, -3, 2, -10, 3, 0xffb59c);
     const pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(room, 0.015).texture;
-    scene.environmentIntensity = 0.85;
+    scene.environmentIntensity = 1.0;
   }
   const key = new THREE.DirectionalLight(0xfff4ea, 3.2);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -3.6, right: 3.6, top: 3.6, bottom: -3.6, near: 1, far: 20 });
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012; key.shadow.radius = 5;
-  scene.add(key, key.target);
+  const ember = new THREE.PointLight(0xff5a14, 0, 3, 2); ember.position.set(0.42, 0.1, 0.35);
+  scene.add(key, key.target, ember);
 
   /* seamless backdrop, lit from behind the subject */
   const back = new THREE.ShaderMaterial({
@@ -118,7 +119,7 @@ function start() {
     dark: metal(0x4a4d52, 0.42),
     cast: metal(0x6a6662, 0.62, { bumpMap: grain, bumpScale: 1.2 }),
     alu: metal(0xd6d9dd, 0.36, { bumpMap: grain, bumpScale: 0.35 }),
-    disc: metal(0xc9ccd1, 0.3, { bumpMap: rings, bumpScale: 0.7, roughnessMap: rings, emissive: 0xff3a08, emissiveMap: heatMap, emissiveIntensity: 0 }),
+    disc: metal(0xc9ccd1, 0.3, { bumpMap: rings, bumpScale: 0.25, roughnessMap: rings, emissive: 0xff4a06, emissiveMap: heatMap, emissiveIntensity: 0 }),
     caliper: new THREE.MeshPhysicalMaterial({ color: 0xf2b50c, roughness: 0.34, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.1 }),
     spring: new THREE.MeshPhysicalMaterial({ color: 0xf2b50c, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.12 }),
     black: new THREE.MeshPhysicalMaterial({ color: 0x17181a, roughness: 0.5, clearcoat: 0.4 }),
@@ -273,9 +274,9 @@ function start() {
     for (let i = 0; i < 6; i++) { const r = 0.135 - i * 0.013; boot.push([r, -0.385 - i * 0.045], [r - 0.034, -0.407 - i * 0.045]); }
     boot.push([0.038, -0.66], [0.034, -0.68]);
     mesh(latheX(boot, 72), M.black, hub);
-    mesh(cylX(0.032, 0.9, 32), M.steel, hub, -1.1);
-    mesh(latheX(boot.map(p => [p[0] * 0.95, -2.2 - p[1]]).reverse(), 72), M.black, hub);
-    mesh(latheX([[0, -2.02], [0.1, -2.02], [0.14, -2], [0.14, -1.86], [0.12, -1.83]], 64), M.dark, hub);
+    mesh(cylX(0.032, 0.62, 32), M.steel, hub, -0.94);
+    mesh(latheX(boot.map(p => [p[0] * 0.95, -1.86 - p[1]]).reverse(), 72), M.black, hub);
+    mesh(latheX([[0, -1.68], [0.1, -1.68], [0.14, -1.66], [0.14, -1.52], [0.12, -1.49]], 64), M.dark, hub);
     /* lower control arm, hinged at the car side */
     arm.position.set(-1.35, -0.5, 0); corner.add(arm);
     const w = new THREE.Shape();
@@ -331,7 +332,7 @@ function start() {
     const glowTex = canvasTex(128, 128, (g, w) => { const k = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); k.addColorStop(0, '#fff'); k.addColorStop(0.35, 'rgba(255,170,70,.55)'); k.addColorStop(1, 'rgba(255,80,10,0)'); g.fillStyle = k; g.fillRect(0, 0, w, w); }, true);
     for (let i = 0; i < 4; i++) {
       const x = (i - 1.5) * GAP, throwG = new THREE.Group(); throwG.position.x = x; throwG.rotation.x = phase[i]; crank.add(throwG);
-      mesh(webG, M.steel, throwG, 0.055); mesh(webG, M.steel, throwG, -0.11); mesh(cylX(0.08, 0.14), M.chrome, throwG, 0, R);
+      mesh(webG, M.steel, throwG, 0.055); mesh(webG, M.steel, throwG, -0.11); mesh(cylX(0.08, 0.14), M.steel, throwG, 0, R);
       const rod = new THREE.Group(); rod.position.x = x; engine.add(rod);
       mesh(beamWeb, M.alu, rod, -0.01); mesh(beamEdge, M.alu, rod, -0.03); mesh(big, M.alu, rod, -0.035); mesh(small, M.alu, rod, -0.035, L);
       for (const z of [-0.112, 0.112]) mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.14, 6), M.dark, rod, 0, -0.02, z);
@@ -344,7 +345,6 @@ function start() {
       const plug = new THREE.Group(); plug.position.set(x, top + 0.05, 0); engine.add(plug);
       mesh(plugG, M.steel, plug); mesh(plugHex, M.chrome, plug, 0, 0.12); mesh(plugTop, M.white, plug);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.position.set(x, top - 0.01, 0); engine.add(glow);
-      const lamp = i === 1 || i === 2 ? null : null;
       const valves = [[0.13, -0.25], [-0.13, 0.25]].map(d => {
         const g = new THREE.Group(); g.position.set(x, top + 0.015, d[0]); engine.add(g);
         mesh(valveG, M.chrome, g); mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.012, 32), M.dark, g, 0, 0.335); mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.03, 40), M.steel, g, 0, 0.37);
@@ -355,7 +355,7 @@ function start() {
       cyl.push({ x, rod, pis, glow, valves, top });
     }
     const top = R + L + 0.16;
-    for (let i = 0; i <= 4; i++) mesh(cylX(0.085, 0.16), M.chrome, crank, (i - 2) * GAP);
+    for (let i = 0; i <= 4; i++) mesh(cylX(0.085, 0.4), M.steel, crank, (i - 2) * GAP);
     for (const z of [0.13, -0.13]) { mesh(cylX(0.03, 4 * GAP + 0.2, 32), M.steel, engine, -0.05, top + 0.452, z); mesh(gear(0.115, 30, 0.035), M.dark, engine, -1.34, top + 0.452, z).userData.cam = 1; }
     mesh(gear(0.0575, 15, 0.035), M.dark, crank, -1.34); mesh(cylX(0.05, 0.3), M.steel, crank, -1.3);
     const fly = mesh(gear(0.42, 96, 0.05), M.dark, crank, 1.36); mesh(latheX([[0.39, 0.03], [0.385, 0.07], [0.2, 0.07], [0.18, 0.04], [0, 0.04]], 96), M.steel, crank, 1.37); fly.castShadow = true;
@@ -379,10 +379,10 @@ function start() {
   const col = h => new THREE.Color(h);
   const shots = [
     { p: [3.5, 0.55, 3.5], t: [0, 0.02, 0], bg: col(0xa3241a), tire: 0, rim: 0, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.35, bounce: 0 },
-    { p: [3.4, 1.5, 7.6], t: [0.55, 0.2, 0], bg: col(0x8a1c14), tire: 2.5, rim: 1.55, disc: 0.68, cal: 0.42, coil: -0.75, hub: 0, heat: 0, spin: 0.25, bounce: 0 },
-    { p: [2.05, 0.5, 1.7], t: [0, 0.06, 0.02], bg: col(0x240a08), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 1, spin: 7, bounce: 0 },
-    { p: [-2.5, 1.45, 4.1], t: [-0.5, 0.55, 0], bg: col(0x174a66), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.2, bounce: 1 },
-    { p: [-9.3, 1.15, 4.7], t: [-11, 0.22, 0], bg: col(0x2c0d0a), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0, bounce: 0 },
+    { p: [3.2, 1.6, 8.8], t: [0.5, 0.25, 0], bg: col(0x8a1c14), tire: 2.5, rim: 1.55, disc: 0.68, cal: 0.42, coil: -0.75, hub: 0, heat: 0, spin: 0.25, bounce: 0 },
+    { p: [2.35, 0.5, 1.75], t: [-0.02, 0.1, 0], bg: col(0x240a08), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 1, spin: 7, bounce: 0 },
+    { p: [-2.0, 1.5, 5.2], t: [-0.55, 0.62, 0], bg: col(0x174a66), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.2, bounce: 1 },
+    { p: [-9.1, 1.2, 5.6], t: [-11, 0.3, 0], bg: col(0x2c0d0a), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0, bounce: 0 },
     { p: [4.3, 0.25, 2.1], t: [0, 0.05, 0], bg: col(0xa3241a), tire: 0, rim: 0, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.35, bounce: 0 }
   ];
   const now = { p: new THREE.Vector3(), t: new THREE.Vector3(), bg: new THREE.Color() };
@@ -403,15 +403,15 @@ function start() {
   let W = 1, H = 1, spans = [], ratio = 1, small = false;
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.38, 0.55, 1.35);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.26, 0.5, 1.7);
   composer.addPass(bloom); composer.addPass(new OutputPass());
   const size = () => {
     W = innerWidth; H = innerHeight; small = W <= 820;
     composer.setPixelRatio(ratio); composer.setSize(W, H); renderer.setPixelRatio(ratio); renderer.setSize(W, H, false);
     camera.aspect = W / H;
-    camera.setViewOffset(W, H, small ? 0 : -W * 0.17, small ? H * 0.2 : 0, W, H);
+    camera.setViewOffset(W, H, small ? 0 : -W * 0.2, small ? H * 0.2 : 0, W, H);
     camera.updateProjectionMatrix();
-    back.uniforms.res.value.set(W * ratio, H * ratio); back.uniforms.mid.value.set(small ? 0.5 : 0.67, small ? 0.7 : 0.52);
+    back.uniforms.res.value.set(W * ratio, H * ratio); back.uniforms.mid.value.set(small ? 0.5 : 0.7, small ? 0.7 : 0.52);
     spans = sections.map(s => [s.offsetTop, s.offsetTop + s.offsetHeight - H]);
   };
   ratio = Math.min(devicePixelRatio, W <= 820 ? 1.75 : 2);
@@ -441,7 +441,7 @@ function start() {
     const speed = now.heat > 0.4 ? (c < 2 ? 2 + c * 3 : c < 4 ? 8 - (c - 2) * 3.4 : 1.2 + (c - 4) * 0.6) : now.spin;
     heat += ((brake ? 1 : 0.22) * now.heat - heat) * dt * (brake ? 1.5 : 0.9);
     if (!calm) turn -= speed * dt;
-    M.disc.emissiveIntensity = heat * heat * 5.5;
+    M.disc.emissiveIntensity = heat * heat * 2.1; ember.intensity = heat * heat * 5;
     tire.position.x = now.tire; rim.position.x = now.rim; disc.position.x = now.disc;
     tire.rotation.x = rim.rotation.x = disc.rotation.x = turn;
     cal.position.set(now.cal * 1.6, now.cal * 0.9, now.cal * 0.7);
@@ -462,7 +462,7 @@ function start() {
         const a = theta + phase[i], y = R * Math.cos(a), z = R * Math.sin(a), py = y + Math.sqrt(L * L - z * z);
         k.pis.position.y = py; k.rod.position.set(k.x, y, z); k.rod.rotation.x = Math.atan2(-z, py - y);
         const q = (((theta - fire[i]) % (4 * PI)) + 4 * PI) % (4 * PI), f = q < 1.6 ? Math.pow(1 - q / 1.6, 1.6) : 0;
-        k.glow.scale.setScalar(0.15 + f * 0.62); k.glow.material.color.setRGB(3.4 * f, 1.7 * f, 0.7 * f);
+        k.glow.scale.setScalar(0.2 + f * 0.5); k.glow.material.color.setRGB(1.5 * f, 0.62 * f, 0.16 * f);
         k.valves.forEach(v => {
           let e = q - v.mid; const lift = Math.abs(e) < PI / 2 ? 0.055 * Math.pow(Math.cos(e), 2) : 0;
           v.g.position.y = k.top + 0.015 - lift; v.s.scale.y = (0.13 - lift) / 0.13; v.c.rotation.x = q / 2 + v.off;
