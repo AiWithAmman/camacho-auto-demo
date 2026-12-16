@@ -31,7 +31,7 @@ a{color:inherit}
 
 .top{position:fixed;inset:0 0 auto;z-index:5}
 .concept{margin:0;padding:7px var(--pad);background:#160504;color:#fff;font-size:14px;line-height:1.35;text-align:center}
-header{display:flex;align-items:center;gap:30px;padding:14px var(--pad)}
+header{display:flex;align-items:center;gap:30px;padding:14px var(--pad) 30px;background:linear-gradient(rgb(22 5 4/.82),rgb(22 5 4/.5) 55%,transparent)}
 .logo{margin-right:auto;font-size:20px;font-weight:750;font-stretch:110%;line-height:1.1;text-decoration:none}
 nav{display:flex;gap:26px}
 nav a{padding:10px 0;font-size:16px;font-weight:500;text-decoration:none}
@@ -70,7 +70,11 @@ table{width:100%;margin-top:24px;border-collapse:collapse}
 th,td{padding:12px 0;border-top:1px solid rgb(255 255 255/.3);font-weight:400;text-align:left}
 td{text-align:right;white-space:nowrap}
 tr.now th,tr.now td{font-weight:750}
-.fine{margin-top:26px;font-size:14px;line-height:1.5}
+#visit .copy{padding-block:124px 24px}
+#visit .acts{margin-top:22px}
+#visit table{margin-top:16px}
+#visit :is(th,td){padding-block:9px}
+.fine{margin-top:18px;font-size:14px;line-height:1.5}
 
 /* shown when WebGL is missing: plain colour sections, same content */
 .flat #scene,.flat #labels{display:none}
@@ -82,7 +86,7 @@ tr.now th,tr.now td{font-weight:750}
 @media(max-width:820px){
   body{font-size:17px}
   nav{display:none}
-  header{padding-block:10px;gap:14px}
+  header{padding-block:10px 24px;gap:14px}
   .logo{font-size:18px}
   .copy,#home .copy{width:100%;justify-content:flex-end;padding-block:0 28px;min-height:100svh}
   h1{font-size:clamp(38px,11vw,60px)}
@@ -94,7 +98,7 @@ tr.now th,tr.now td{font-weight:750}
   .acts{margin-top:18px;width:100%}
   .btn{flex:1 1 220px}
   .open{margin-top:12px}
-  #visit .copy{padding-top:46svh}
+  #visit .copy{width:calc(100% + 2*var(--pad));margin-inline:calc(-1*var(--pad));padding:50svh var(--pad) 28px;background:linear-gradient(transparent calc(50svh - 110px),#8c1a10 calc(50svh - 6px))}
 }
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
