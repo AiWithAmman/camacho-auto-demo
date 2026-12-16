@@ -59,6 +59,8 @@ h3{margin-top:30px;font-size:17px;font-weight:700}
 ul{margin-top:10px;padding:0;list-style:none;width:100%}
 li{padding:11px 0;border-top:1px solid rgb(255 255 255/.28)}
 
+#services li{padding-block:8px}
+
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border:2px solid #fff;border-radius:6px;font-weight:650;text-decoration:none;transition:background .2s,color .2s}
 .btn:hover{background:#fff;color:#240a08}
@@ -98,6 +100,7 @@ tr.now th,tr.now td{font-weight:750}
   .acts{margin-top:18px;width:100%}
   .btn{flex:1 1 220px}
   .open{margin-top:12px}
+  #services li{padding-block:5px}
   #visit .copy{width:calc(100% + 2*var(--pad));margin-inline:calc(-1*var(--pad));padding:50svh var(--pad) 28px;background:linear-gradient(transparent calc(50svh - 110px),#8c1a10 calc(50svh - 6px))}
 }
 @media(prefers-reduced-motion:reduce){
