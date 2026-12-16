@@ -40,7 +40,7 @@ function start() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 90);
+  const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 90);
 
   /* ---------- studio light: softboxes baked into a reflection map ---------- */
   {
@@ -78,7 +78,12 @@ function start() {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), back);
   dome.renderOrder = -1; scene.add(dome);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.42 }));
-  floor.rotation.x = -PI / 2; floor.position.y = -1; floor.receiveShadow = true; scene.add(floor);
+  floor.rotation.x = -PI / 2; floor.position.y = -1.002; floor.receiveShadow = true; scene.add(floor);
+
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { o: { value: 1 } },
+    vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'varying vec2 v;uniform float o;void main(){float d=1.-smoothstep(0.,1.,length(v));gl_FragColor=vec4(.03,0.,0.,d*d*o);}' }));
+  contact.rotation.x = -PI / 2; contact.position.y = -0.996; contact.scale.set(1.25, 1.9, 1); scene.add(contact);
 
   /* ---------- surface textures ---------- */
   const canvasTex = (w, h, draw, color = false) => {
@@ -240,6 +245,7 @@ function start() {
   }
 
   /* caliper */
+  let brakeLine;
   const calA = 2.25;
   {
     const a0 = calA - 0.56, a1 = calA + 0.56;
@@ -256,7 +262,7 @@ function start() {
     const tex = canvasTex(1024, 128, (g, w, h) => { g.fillStyle = '#1a0a05'; g.font = font(800, 104); g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '14px'; g.fillText('CAMACHO', w / 2, h / 2 + 6); }, true);
     cal.add(ringText(0.459, 0.521, calA - 0.36, 0.72, tex, () => 0.1295, { roughness: 0.5 }));
     const line = new THREE.CatmullRomCurve3([[-0.1, 0.5, 0.42], [-0.22, 0.56, 0.44], [-0.36, 0.5, 0.36], [-0.52, 0.62, 0.3], [-0.72, 0.95, 0.24]].map(p => new THREE.Vector3(...p)));
-    mesh(new THREE.TubeGeometry(line, 60, 0.013, 12), M.black, cal);
+    brakeLine = mesh(new THREE.TubeGeometry(line, 60, 0.013, 12), M.black, null);
   }
 
   /* hub, knuckle and drive shaft */
@@ -288,7 +294,7 @@ function start() {
   }
 
   /* coilover */
-  const coil = new THREE.Group(), coilLow = new THREE.Group(), coilTop = new THREE.Group(); corner.add(coil); coil.add(coilLow, coilTop);
+  const coil = new THREE.Group(), coilLow = new THREE.Group(), coilTop = new THREE.Group(); corner.add(coil); coil.add(coilLow, coilTop); coilLow.add(brakeLine);
   const cx = -0.5, y0 = 0.62, y1 = 1.46; let spring;
   {
     const body = [[0, 0.3], [0.07, 0.3], [0.078, 0.31], [0.078, 0.56]];
@@ -378,12 +384,12 @@ function start() {
   /* ---------- one camera shot per section ---------- */
   const col = h => new THREE.Color(h);
   const shots = [
-    { p: [3.5, 0.55, 3.5], t: [0, 0.02, 0], bg: col(0xa3241a), tire: 0, rim: 0, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.35, bounce: 0 },
-    { p: [3.2, 1.6, 8.8], t: [0.5, 0.25, 0], bg: col(0x8a1c14), tire: 2.5, rim: 1.55, disc: 0.68, cal: 0.42, coil: -0.75, hub: 0, heat: 0, spin: 0.25, bounce: 0 },
+    { p: [4.75, 0.36, 2.86], t: [0, 0.26, 0], bg: col(0xa3241a), tire: 0, rim: 0, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.35, bounce: 0 },
+    { p: [3.6, 1.75, 10.1], t: [0.5, 0.25, 0], bg: col(0x8a1c14), tire: 2.68, rim: 1.55, disc: 0.68, cal: 0.42, coil: -0.75, hub: 0, heat: 0, spin: 0.25, bounce: 0 },
     { p: [2.35, 0.5, 1.75], t: [-0.02, 0.1, 0], bg: col(0x240a08), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 1, spin: 7, bounce: 0 },
     { p: [-2.0, 1.5, 5.2], t: [-0.55, 0.62, 0], bg: col(0x174a66), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.2, bounce: 1 },
     { p: [-9.1, 1.2, 5.6], t: [-11, 0.3, 0], bg: col(0x2c0d0a), tire: 9, rim: 8, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0, bounce: 0 },
-    { p: [4.3, 0.25, 2.1], t: [0, 0.05, 0], bg: col(0xa3241a), tire: 0, rim: 0, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.35, bounce: 0 }
+    { p: [5.1, 0.36, 2.15], t: [0, 0.26, 0], bg: col(0xa3241a), tire: 0, rim: 0, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0.35, bounce: 0 }
   ];
   const now = { p: new THREE.Vector3(), t: new THREE.Vector3(), bg: new THREE.Color() };
   const keys = ['tire', 'rim', 'disc', 'cal', 'coil', 'hub', 'heat', 'spin', 'bounce'];
@@ -445,6 +451,10 @@ function start() {
     tire.position.x = now.tire; rim.position.x = now.rim; disc.position.x = now.disc;
     tire.rotation.x = rim.rotation.x = disc.rotation.x = turn;
     cal.position.set(now.cal * 1.6, now.cal * 0.9, now.cal * 0.7);
+    /* parts behind the wheel stay tucked in until it opens up */
+    const open = Math.max(0.001, ease(clamp(Math.min(cur, 5 - cur) * 2.6)));
+    coil.scale.setScalar(open); hub.scale.setScalar(open); arm.scale.setScalar(open); arm.position.set(-1.35 * open, -0.5 * open, 0);
+    contact.position.x = now.tire; contact.material.uniforms.o.value = 0.85 * clamp(1 - (now.tire - 2.6) / 2);
     tire.visible = now.tire < 8.5; rim.visible = now.rim < 7.5;
 
     /* road bump */
@@ -485,7 +495,7 @@ function start() {
     sparks.visible = !!alive; sparkG.attributes.position.needsUpdate = sparkG.attributes.color.needsUpdate = true;
 
     /* camera */
-    const fit = small ? clamp(1.02 / camera.aspect, 1, 1.95) : clamp(1.55 / camera.aspect, 0.92, 1.35);
+    const fit = small ? 1.242 * clamp(1.02 / camera.aspect, 1, 1.95) : 1.242 * clamp(1.6 / camera.aspect, 0.92, 1.35);
     camera.position.copy(now.p).sub(now.t).multiplyScalar(fit);
     camera.position.applyAxisAngle(THREE.Object3D.DEFAULT_UP, -sx * 0.22 + (calm ? 0 : Math.sin(T * 0.35) * 0.03));
     camera.position.y += sy * 0.5; camera.position.add(now.t); camera.position.y = Math.max(camera.position.y, -0.8);
