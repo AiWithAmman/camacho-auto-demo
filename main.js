@@ -511,7 +511,7 @@ function start() {
     back.uniforms.c.value.copy(now.bg); document.documentElement.style.background = '#' + now.bg.getHexString();
     const sh = now.sh, sc = key.shadow.camera; key.target.position.copy(now.t); key.position.copy(now.t).add(va.set(3.2, 6.5, 4.2).multiplyScalar(sh / 3.6));
     sc.left = sc.bottom = -sh; sc.right = sc.top = sh; sc.far = 20 * sh / 3.6; sc.updateProjectionMatrix();
-    floor.material.opacity = 0.42;
+    floor.material.opacity = 0.42 - (sh - 3.6) * 0.066;
 
     /* part names, only while the corner is apart */
     const show = small ? 0 : clamp(1 - Math.abs(cur - 3) * 5);
