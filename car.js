@@ -38,7 +38,7 @@ export function buildCar(corner, M) {
     const s = Math.sin(a), m = (t.y + l.y) / 2, h = (t.y - l.y) / 2, v = pw(s, 0.5);
     return [t.z * pw(Math.cos(a), 0.42) * (1 - 0.075 * Math.max(0, v) - 0.05 * Math.max(0, -v)), m + h * v];
   }, 150, 96);
-  const roof = curve([[-1.2, 2.02, 2.3], [-1.9, 2.5, 2.28], [-2.8, 3.02, 2.24], [-3.8, 3.36, 2.2], [-5, 3.47, 2.18], [-6.4, 3.42, 2.18], [-7.8, 3.12, 2.18], [-8.9, 2.72, 2.2], [-9.9, 2.24, 2.2]]);
+  const roof = curve([[-1.2, 2.02, 1.8], [-1.9, 2.5, 2.16], [-2.8, 3.02, 2.24], [-3.8, 3.36, 2.2], [-5, 3.47, 2.18], [-6.4, 3.42, 2.18], [-7.8, 3.12, 2.18], [-8.9, 2.72, 2.08], [-9.9, 2.24, 1.7]]);
   const base = curve([[-1.2, 1.98, 0], [-1.9, 2.0, 0], [-2.8, 2.05, 0], [-3.8, 2.08, 0], [-5, 2.1, 0], [-6.4, 2.14, 0], [-7.8, 2.16, 0], [-8.9, 2.16, 0], [-9.9, 2.14, 0]]);
   const cabin = loft(roof, base, (a, t, l) => {
     const s = Math.max(0, Math.sin(a)), y = l.y + (t.y - l.y) * Math.pow(s, 0.42), k = (y - l.y) / 1.4;
@@ -56,15 +56,15 @@ export function buildCar(corner, M) {
       'float side=step(1.75,abs(p.x+2.35)),d=min(length(p.zy),length(p.zy-vec2(-8.3,0.)));',
       'if(glass<.5&&side>.5&&d<1.16)discard;',
       'vec3 N=normalize(n),V=normalize(v);if(dot(N,V)<0.)N=-N;',
-      'float f=pow(1.-abs(dot(N,V)),2.2);vec3 r=reflect(-V,N);',
+      'float f=pow(1.-abs(dot(N,V)),3.2);vec3 r=reflect(-V,N);',
       'float strip=smoothstep(.5,.62,r.y)*(1.-smoothstep(.8,.94,r.y));',
-      'float a=.035+.62*f+.13*strip;vec3 c=vec3(1.,.94,.92);',
+      'float a=.02+.6*f+.06*strip;vec3 c=vec3(1.,.94,.92);',
       'if(glass<.5){float e=0.;',
       'e+=side*ln(d-1.2,.05);',
       'float door=step(-.3,p.y)*step(p.y,2.05)*step(2.2,abs(p.x+2.35));',
       'e+=door*(ln(p.z+2.05,.028)+ln(p.z+4.95,.028)+ln(p.z+7.1,.028)*step(1.,p.y));',
       'e+=.45*step(2.3,abs(p.x+2.35))*ln(p.y-1.42-.02*p.z*-.5,.03);',
-      'a+=.6*clamp(e,0.,1.);}else{a=.1+.6*f+.22*strip;}',
+      'a+=.6*clamp(e,0.,1.);}else{a=.04+.55*f+.16*strip;}',
       'gl_FragColor=vec4(c*(1.+.5*f),clamp(a,0.,.92));}'
     ].join('\n')
   });
@@ -116,7 +116,7 @@ export function buildCar(corner, M) {
   k.addColorStop(0, '#1a1a1a'); k.addColorStop(0.35, '#444'); k.addColorStop(0.6, '#fff'); k.addColorStop(0.72, '#333'); k.addColorStop(1, '#1a1a1a');
   g2.fillStyle = k; g2.fillRect(0, 0, 512, 4);
   const flow = new THREE.CanvasTexture(c); flow.wrapS = THREE.RepeatWrapping; flow.repeat.set(2, 1);
-  const pipeM = new THREE.MeshPhysicalMaterial({ color: 0xd3d7dc, metalness: 1, roughness: 0.24, emissive: 0xff4a08, emissiveMap: flow, emissiveIntensity: 0 });
+  const pipeM = new THREE.MeshPhysicalMaterial({ color: 0xd3d7dc, metalness: 1, roughness: 0.24, emissive: 0xff3c00, emissiveMap: flow, emissiveIntensity: 0 });
   const tube = (pts, r, n = 160) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.3), n, r, 24), pipeM);
   const ex = MID - 0.45;
   for (let i = 0; i < 4; i++) { const x = MID + (i - 1.5) * 0.37; tube([[x, 0.84, 0.6], [x, 0.82, 0.36], [x + (ex - x) * 0.5, 0.5, 0.14], [ex, 0.1, -0.42], [ex, -0.3, -0.9]], 0.062, 48).material = pipeM; }
