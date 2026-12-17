@@ -39,6 +39,17 @@ export function bake(root, keep = () => false) {
   return root;
 }
 
+/* removes the separate pieces of a mesh that sit on the car's centre line */
+function dropMiddle(mesh) {
+  const g = mesh.geometry, P = g.attributes.position, idx = Array.from(g.index.array), seen = new Map(), root = Array.from({ length: P.count }, (_, i) => i);
+  const find = i => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }, v = new THREE.Vector3(), span = new Map();
+  for (let i = 0; i < P.count; i++) { const k = v.fromBufferAttribute(P, i).toArray().map(n => n.toFixed(4)).join(); if (seen.has(k)) root[find(i)] = find(seen.get(k)); else seen.set(k, i); }
+  for (let i = 0; i < idx.length; i += 3) { root[find(idx[i])] = find(idx[i + 1]); root[find(idx[i + 1])] = find(idx[i + 2]); }
+  for (let i = 0; i < P.count; i++) { const x = v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld).x, r = find(i), s = span.get(r) || [x, x]; span.set(r, [Math.min(s[0], x), Math.max(s[1], x)]); }
+  const keep = []; for (let i = 0; i < idx.length; i += 3) { const s = span.get(find(idx[i])); if (Math.abs(s[0] + s[1]) > 0.4) keep.push(idx[i], idx[i + 1], idx[i + 2]); }
+  g.setIndex(keep);
+}
+
 export async function buildCar(renderer, corner, M, onProgress) {
   const car = new THREE.Group(), spin = [];
   const add = (g, m, x = 0, y = 0, z = 0, parent = car) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = !m.transparent; parent.add(o); return o; };
@@ -61,6 +72,13 @@ export async function buildCar(renderer, corner, M, onProgress) {
   draco.dispose(); ktx.dispose();
   const model = gltf.scene, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const drop = []; model.traverse(o => { if (/^(Wheel(Front|Rear)[LR]|Engine|Axles|License.?Plate)$/.test(o.name)) drop.push(o); }); drop.forEach(o => o.removeFromParent());
+
+  /* the concept seats its driver in the middle; make it an ordinary left-hand-drive two-seater */
+  const centre = o => { for (let p = o; p; p = p.parent) if (/^InteriorSeats/.test(p.name)) return true; return false; };
+  model.updateMatrixWorld(true);
+  model.traverse(o => { if (o.isMesh && centre(o)) dropMiddle(o); });
+  const drive = []; model.traverse(o => { if (/^Interior(Steering|Pedal)/.test(o.name) && !/^Interior(Steering|Pedal)/.test(o.parent.name)) drive.push(o); });
+  drive.forEach(o => { const p = o.getWorldPosition(new THREE.Vector3()); p.x += 0.505; o.position.copy(o.parent.worldToLocal(p)); });
 
   const paint = new THREE.MeshPhysicalMaterial({ color: 0xdfe0e3, roughness: 0.42, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.05 });
   const trim = new THREE.MeshPhysicalMaterial({ color: 0x08090a, roughness: 0.3, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 });
@@ -103,9 +121,9 @@ export async function buildCar(renderer, corner, M, onProgress) {
   const tipM = new THREE.MeshPhysicalMaterial({ color: 0xf4f6f8, metalness: 1, roughness: 0.08, side: THREE.DoubleSide });
   const ex = new THREE.Group(); car.add(ex);
   const tube = (pts, r, n = 120) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.3), n, r, 20), pipe, 0, 0, 0, ex);
-  const px = MID - 0.25, low = -0.83;
-  tube([[px, -0.5, 0.5], [px, low, -0.2], [px, low, -2], [px, low, -4.4], [px + 0.1, low, -6], [px + 0.25, low, -7.6]], 0.095);
-  const drum = (r, len, x, y, z, sx = 1.5) => { const m = add(new THREE.CapsuleGeometry(r, len, 12, 48).rotateX(Math.PI / 2), can, x, y, z, ex); m.scale.x = sx; return m; };
+  const px = MID - 0.25, low = -0.9;
+  tube([[px, -0.5, 0.95], [px, low, 0.35], [px, low, -2], [px, low, -4.4], [px + 0.1, low, -6], [px + 0.25, low, -7.6]], 0.095);
+  const drum = (r, len, x, y, z, sx = 1.5) => { const m = add(new THREE.CapsuleGeometry(r, len, 12, 48).rotateX(Math.PI / 2), can, x, y, z, ex); m.scale.set(sx, 0.64, 1); return m; };
   drum(0.15, 0.6, px, low, -1.5, 1.5); drum(0.14, 0.8, px, low, -3.6, 1.7);
   const muff = add(new THREE.CapsuleGeometry(0.26, 1.9, 14, 56).rotateZ(Math.PI / 2), can, MID, -0.72, -7.95, ex); muff.scale.y = 0.85;
   for (const x of [-0.7, 0, 0.7]) { const b = add(new THREE.TorusGeometry(0.262, 0.012, 10, 56).rotateY(Math.PI / 2), M.steel, MID + x, -0.72, -7.95, ex); b.scale.y = 0.85; }
@@ -113,7 +131,7 @@ export async function buildCar(renderer, corner, M, onProgress) {
     tube([[MID + s * 0.8, -0.72, -8.1], [MID + s * 1.0, -0.7, -8.45], [MID + s * 1.0, -0.68, -8.9]], 0.08, 30);
     add(new THREE.CylinderGeometry(0.135, 0.12, 0.46, 48, 1, true).rotateX(Math.PI / 2), tipM, MID + s * 1.0, -0.68, -8.95, ex);
   }
-  for (const z of [-1.0, -2.8, -5.2, -6.8]) add(new RoundedBoxGeometry(0.34, 0.06, 0.09, 3, 0.02), M.dark, px + (z < -6 ? 0.18 : 0), low + 0.12, z, ex);
+  for (const z of [-1.0, -2.8, -5.2, -6.8]) add(new RoundedBoxGeometry(0.34, 0.06, 0.09, 3, 0.02), M.dark, px + (z < -6 ? 0.18 : 0), low + 0.085, z, ex);
   bake(ex);
 
   /* ---------- two-post shop lift ---------- */
