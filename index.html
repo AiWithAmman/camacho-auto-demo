@@ -13,10 +13,59 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
+<!-- everything the 3D scene needs, requested at once instead of one after another -->
+<link rel="modulepreload" href="./main.js">
+<link rel="modulepreload" href="./car.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/WorkerPool.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/OutputShader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/DRACOLoader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/KTX2Loader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/ktx-parse.module.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/zstddec.module.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/math/ColorSpaces.js" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/glTF-KTX-BasisU-Draco/CarConcept.gltf" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/glTF-KTX-BasisU-Draco/CarConcept.data.bin" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/glTF-KTX-BasisU-Draco/Mechanical_N.ktx2" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/glTF-KTX-BasisU-Draco/Mechanical_ORM.ktx2" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/glTF-KTX-BasisU-Draco/Occlusion.ktx2" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/glTF-KTX-BasisU-Draco/Hex_N.ktx2" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/glTF-KTX-BasisU-Draco/Rib_N.ktx2" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept/glTF-KTX-BasisU-Draco/Dash_E.ktx2" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/draco_decoder.wasm" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/basis_transcoder.js" crossorigin>
+<link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/basis_transcoder.wasm" crossorigin>
 </head>
 <body>
+<!-- a still of the first frame, shown at once and placed exactly where the live car will appear -->
+<img id="poster" alt="" fetchpriority="high">
+<script>
+(function () {
+  /* w, h: the screen the still was framed for. x, y: where the still was cut out of it */
+  var p = document.getElementById('poster'), phone = innerWidth <= 820;
+  var s = phone ? { f: 'car-phone.jpg', w: 800, h: 1730, x: -125, y: 186, ax: 0.5, ay: 0.3 } : { f: 'car-wide.jpg', w: 1680, h: 1066, x: 630, y: 200, ax: 0.7, ay: 0.5 };
+  function fit(w, h) { var a = w / h; return phone ? Math.min(1.95, Math.max(1, 1.02 / a)) : Math.min(1.35, Math.max(0.92, 1.6 / a)); }
+  function place() {
+    var W = document.documentElement.clientWidth, k = innerHeight / s.h * fit(s.w, s.h) / fit(innerWidth, innerHeight);
+    p.style.width = 1050 * k + 'px'; p.style.left = s.ax * (W - s.w * k) + s.x * k + 'px'; p.style.top = s.ay * (innerHeight - s.h * k) + s.y * k + 'px';
+  }
+  p.onerror = function () { p.remove(); }; place(); addEventListener('resize', place); p.src = s.f;
+})();
+</script>
 <canvas id="scene" aria-hidden="true"></canvas>
-<div id="load" aria-hidden="true"><i id="bar"></i></div>
 <div id="labels" aria-hidden="true"></div>
 
 <div class="top">
