@@ -46,6 +46,10 @@ async function start() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 90);
 
+  /* shaders are compiled for this target, the one the page really draws into, while other work goes on */
+  const target = size => new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, samples: 4 }), screen = target(1);
+  const warm = o => { renderer.setRenderTarget(screen); const job = renderer.compileAsync(o, camera, scene); renderer.setRenderTarget(null); return job; };
+
   /* ---------- studio light: softboxes baked into a reflection map ---------- */
   {
     const room = new THREE.Scene();
@@ -137,6 +141,8 @@ async function start() {
     white: coat({ color: 0xf6f4ef, roughness: 0.18 }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.13, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true })
   };
+
+  { const all = new THREE.Group(), g = new THREE.BoxGeometry(); Object.values(M).forEach(m => all.add(new THREE.Mesh(g, m))); warm(all); }
 
   /* ---------- geometry helpers; every part turns around the X axis ---------- */
   const mesh = (g, m, parent, x = 0, y = 0, z = 0) => {
@@ -319,7 +325,7 @@ async function start() {
   }
 
   coil.name = 'coil'; [tire, rim, disc, cal, hub, arm, coilLow, coilTop].forEach(g => bake(g, o => o.material.polygonOffset || o === spring || o.material.emissiveMap));
-  const { car, spin: carSpin, hood, hatch, doorL, doorR, lights, pipe, flow, lift: posts, arms } = await buildCar(renderer, corner, M, loading);
+  const { car, spin: carSpin, hood, hatch, doorL, doorR, lights, pipe, flow, lift: posts, arms } = await buildCar(renderer, corner, M, loading, warm);
   scene.add(car, posts, arms);
   const under = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contact.material.clone()); under.rotation.x = -PI / 2; under.position.set(layout.MID, -0.997, -3.25); under.scale.set(8.4, 14, 1); scene.add(under);
   under.material.fragmentShader = 'varying vec2 v;uniform float o;void main(){vec2 q=max(abs(v)-vec2(.52,.66),0.)/vec2(.48,.34);float d=1.-smoothstep(0.,1.,length(q));gl_FragColor=vec4(.02,0.,0.,d*d*o);}';
@@ -425,7 +431,7 @@ async function start() {
   const sections = [...document.querySelectorAll('main section')];
   const copies = sections.map(s => s.firstElementChild); let lift = 0.2;
   let W = 1, H = 1, spans = [], ratio = 1, small = false;
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+  const composer = new EffectComposer(renderer, screen);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.26, 0.5, 1.7);
   composer.addPass(bloom); composer.addPass(new OutputPass());
@@ -450,11 +456,11 @@ async function start() {
   const tags = [['Tire', tire, 0.1, 1.02, 0], ['Rim', rim, 0.1, -0.78, 0], ['Rotor', disc, 0, -0.56, 0], ['Caliper', cal, 0, 0.64, 0.36], ['Spring and shock', coilTop, cx, 1.72, 0], ['Control arm', arm, 0.4, -0.2, 0.3]].map(t => { const el = document.createElement('span'); el.textContent = t[0]; holder.append(el); return { el, o: t[1], v: new THREE.Vector3(t[2], t[3], t[4]) }; });
 
   /* ---------- frame ---------- */
-  let cur = where(), last = performance.now(), T = 0, turn = 0.35, vel = 0, theta = 0, heat = 0, mx = 0, my = 0, sx = 0, sy = 0, slow = 0, count = 0, next = 0;
+  let cur = where(), last = performance.now(), T = 0, turn = 0.35, vel = 0, theta = 0, heat = 0, mx = 0, my = 0, sx = 0, sy = 0, slow = 0, count = 0, next = 0, go = false;
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mx = e.clientX / W - 0.5; my = e.clientY / H - 0.5; } });
 
   function frame(t) {
-    requestAnimationFrame(frame);
+    if (go) requestAnimationFrame(frame);
     const raw = t - last; last = t; if (document.hidden) return;
     const dt = Math.min(raw / 1000, 0.05); T += dt;
     /* a damped spring: eases in as well as out, so the camera never jerks */
@@ -545,16 +551,34 @@ async function start() {
       copies.forEach((c, i) => { const o = clamp(1.2 - Math.abs(s - i) * 11); seen = Math.max(seen, o); c.style.opacity = o; c.style.visibility = o ? 'visible' : 'hidden'; });
       lift += ((0.06 + 0.14 * seen) - lift) * (1 - Math.exp(-dt * 6)); camera.setViewOffset(W, H, 0, H * lift, W, H);
     }
+    if (!go) return;
     composer.render(dt);
 
     /* drop resolution on slow devices instead of stuttering */
     if (!count++) document.body.classList.add('ready');
     if (count > 90 && raw < 400) { slow = slow * 0.95 + raw * 0.05; if (count % 90 === 0 && Math.abs(vel) < 0.01 && slow > 24 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); if (ratio < 1.1) key.shadow.mapSize.set(1024, 1024); size(); } }
   }
-  /* upload every shader, texture and mesh before the first frame, so nothing hitches mid-scroll */
-  renderer.shadowMap.autoUpdate = false;
-  const hidden = []; scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } o.userData.cull = o.frustumCulled; o.frustumCulled = false; });
-  blend(0); await renderer.compileAsync(scene, camera); renderer.shadowMap.needsUpdate = true; composer.render(0);
-  scene.traverse(o => { o.frustumCulled = o.userData.cull; }); hidden.forEach(o => o.visible = false);
-  last = performance.now(); requestAnimationFrame(frame);
+  /* first, only what this screen shows */
+  renderer.shadowMap.autoUpdate = false; frame(last);
+  const jobs = new Map(); scene.traverseVisible(o => { if (o.material) { const k = o.material.uuid + !!o.isInstancedMesh; if (!jobs.has(k)) jobs.set(k, warm(o)); } });
+  await Promise.all(jobs.values());
+  go = true; last = performance.now(); requestAnimationFrame(frame);
+
+  /* then everything further down the page, a few parts at a time off screen, so nothing hitches mid-scroll */
+  try {
+    const rest = () => new Promise(r => setTimeout(r, 50));
+    while (!count) await rest();
+    await warm(scene);
+    const parts = [], side = camera.clone(), tiny = target(8); scene.traverse(o => { if (o.material) parts.push(o); });
+    side.layers.set(1); key.layers.enable(1); ember.layers.enable(1);
+    for (let i = 0; i < parts.length; i += 8) {
+      await rest(); const some = parts.slice(i, i + 8), hidden = [], cull = some.map(o => o.frustumCulled);
+      scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+      some.forEach(o => { o.layers.enable(1); o.frustumCulled = false; });
+      renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(tiny); renderer.render(scene, side); renderer.setRenderTarget(null);
+      some.forEach((o, n) => { o.layers.disable(1); o.frustumCulled = cull[n]; }); hidden.forEach(o => o.visible = false);
+      count = 1;
+    }
+    tiny.dispose();
+  } catch (e) { console.warn(e); }
 }
