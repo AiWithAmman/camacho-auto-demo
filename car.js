@@ -25,12 +25,12 @@ export function bake(root, keep = () => false) {
     const g = new THREE.BufferGeometry(), m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
     for (const n of names) {
       const s = a[n], f = new Float32Array(s.count * s.itemSize);
-      for (let i = 0; i < s.count; i++) for (let k = 0; k < s.itemSize; k++) f[i * s.itemSize + k] = s.getComponent(i, k);
+      if (s.isInterleavedBufferAttribute || s.normalized) { for (let i = 0; i < s.count; i++) for (let k = 0; k < s.itemSize; k++) f[i * s.itemSize + k] = s.getComponent(i, k); } else f.set(s.array);
       g.setAttribute(n, new THREE.BufferAttribute(f, s.itemSize));
     }
-    const idx = o.geometry.index; let list = idx ? Array.from(idx.array) : Array.from({ length: a.position.count }, (_, i) => i);
+    const idx = o.geometry.index; const list = new Uint32Array(idx ? idx.array : a.position.count); if (!idx) for (let i = 0; i < list.length; i++) list[i] = i;
     if (m.determinant() < 0) for (let i = 0; i < list.length; i += 3) [list[i], list[i + 1]] = [list[i + 1], list[i]];
-    g.setIndex(list); g.applyMatrix4(m);
+    g.setIndex(new THREE.BufferAttribute(list, 1)); g.applyMatrix4(m);
     const key = o.material.uuid + names.join(); if (!bins.has(key)) bins.set(key, { mat: o.material, list: [], cast: o.castShadow });
     bins.get(key).list.push(g); gone.push(o);
   });
@@ -50,7 +50,22 @@ function dropMiddle(mesh) {
   g.setIndex(keep);
 }
 
-export async function buildCar(renderer, corner, M, onProgress) {
+/* starts downloading and decoding right away, while the rest of the scene is built */
+export async function loadModel(renderer) {
+  const draco = new DRACOLoader().setDecoderPath(LIBS + 'draco/gltf/'), ktx = new KTX2Loader().setTranscoderPath(LIBS + 'basis/').detectSupport(renderer);
+  /* leave out what this page replaces, so it is never downloaded or decoded */
+  const json = await (await fetch(MODEL)).json(), skip = /^(Wheel(Front|Rear)[LR]|Engine|Axles|License.?Plate)$/;
+  json.nodes.forEach(n => { if (n.children) { n.children = n.children.filter(c => !skip.test(json.nodes[c].name)); if (!n.children.length) delete n.children; } });
+  json.materials.forEach(m => {
+    if (m.name !== 'Dashboard') delete m.emissiveTexture;
+    if (/^Paint/.test(m.name)) delete m.normalTexture;
+    if (m.name === 'Glass' || /^Paint/.test(m.name)) delete m.extensions;
+  });
+  const gltf = await new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx).parseAsync(json, MODEL.replace(/[^/]+$/, ''));
+  draco.dispose(); ktx.dispose(); return gltf.scene;
+}
+
+export async function buildCar(renderer, corner, M, loading) {
   const car = new THREE.Group(), spin = [];
   const add = (g, m, x = 0, y = 0, z = 0, parent = car) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = !m.transparent; parent.add(o); return o; };
 
@@ -66,12 +81,7 @@ export async function buildCar(renderer, corner, M, onProgress) {
   });
 
   /* ---------- the model ---------- */
-  const manager = new THREE.LoadingManager(); manager.onProgress = (u, a, b) => onProgress(a / b);
-  const draco = new DRACOLoader(manager).setDecoderPath(LIBS + 'draco/gltf/'), ktx = new KTX2Loader(manager).setTranscoderPath(LIBS + 'basis/').detectSupport(renderer);
-  const gltf = await new GLTFLoader(manager).setDRACOLoader(draco).setKTX2Loader(ktx).loadAsync(MODEL);
-  draco.dispose(); ktx.dispose();
-  const model = gltf.scene, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const drop = []; model.traverse(o => { if (/^(Wheel(Front|Rear)[LR]|Engine|Axles|License.?Plate)$/.test(o.name)) drop.push(o); }); drop.forEach(o => o.removeFromParent());
+  const model = await loading, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   /* the concept seats its driver in the middle; make it an ordinary left-hand-drive two-seater */
   const centre = o => { for (let p = o; p; p = p.parent) if (/^InteriorSeats/.test(p.name)) return true; return false; };
@@ -82,7 +92,9 @@ export async function buildCar(renderer, corner, M, onProgress) {
 
   const paint = new THREE.MeshPhysicalMaterial({ color: 0xdfe0e3, roughness: 0.42, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.05 });
   const trim = new THREE.MeshPhysicalMaterial({ color: 0x08090a, roughness: 0.3, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b0f12, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.34, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 1.5, depthWrite: false });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b0f12, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.34, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 1.5, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+  /* materials that differ only in small ways share one GPU program, which is what makes the first visit quick */
+  const flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); flat.needsUpdate = true;
   const lights = { head: [], tail: [] }, done = new Map();
   const fix = m => {
     if (done.has(m)) return done.get(m); let r = m;
@@ -96,10 +108,10 @@ export async function buildCar(renderer, corner, M, onProgress) {
       if (/^Interior 3/.test(m.name)) { m.color.set(0xa01a10); m.roughness = 0.48; }
       if (m.name === 'Floormat') m.color.set(0x101114);
     }
+    if (r.isMeshStandardMaterial) { r.side = THREE.DoubleSide; if (r.aoMap && !r.isMeshPhysicalMaterial && !r.emissiveMap && !r.normalMap) { r.normalMap = flat; r.normalMap.channel = 0; } }
     for (const k of ['map', 'normalMap', 'aoMap', 'roughnessMap']) if (r[k]) { r[k].anisotropy = aniso; }
     done.set(m, r); return r;
   };
-  const split = [];
   model.traverse(o => { if (o.isMesh) { o.material = fix(o.material); o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
 
   /* hinged panels become their own groups, everything else is joined up */
@@ -116,9 +128,9 @@ export async function buildCar(renderer, corner, M, onProgress) {
   const g2 = c.getContext('2d'), k = g2.createLinearGradient(0, 0, 512, 0);
   [[0, '#141414'], [0.35, '#3a3a3a'], [0.6, '#fff'], [0.74, '#2c2c2c'], [1, '#141414']].forEach(s => k.addColorStop(...s)); g2.fillStyle = k; g2.fillRect(0, 0, 512, 4);
   const flow = new THREE.CanvasTexture(c); flow.wrapS = THREE.RepeatWrapping; flow.repeat.set(2, 1);
-  const pipe = new THREE.MeshPhysicalMaterial({ color: 0xcfd3d8, metalness: 1, roughness: 0.26, emissive: 0xff3c00, emissiveMap: flow, emissiveIntensity: 0 });
-  const can = new THREE.MeshPhysicalMaterial({ color: 0xb4b8bd, metalness: 1, roughness: 0.34, bumpMap: M.alu.bumpMap, bumpScale: 0.2 });
-  const tipM = new THREE.MeshPhysicalMaterial({ color: 0xf4f6f8, metalness: 1, roughness: 0.08, side: THREE.DoubleSide });
+  const pipe = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: 0xcfd3d8, metalness: 1, roughness: 0.26, emissive: 0xff3c00, emissiveMap: flow, emissiveIntensity: 0 });
+  const can = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: 0xb4b8bd, metalness: 1, roughness: 0.34, bumpMap: M.alu.bumpMap, bumpScale: 0.2 });
+  const tipM = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, metalness: 1, roughness: 0.08, side: THREE.DoubleSide });
   const ex = new THREE.Group(); car.add(ex);
   const tube = (pts, r, n = 120) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.3), n, r, 20), pipe, 0, 0, 0, ex);
   const px = MID - 0.25, low = -0.9;
@@ -135,7 +147,7 @@ export async function buildCar(renderer, corner, M, onProgress) {
   bake(ex);
 
   /* ---------- two-post shop lift ---------- */
-  const lift = new THREE.Group(), arms = new THREE.Group(), blue = new THREE.MeshPhysicalMaterial({ color: 0x1b4f8f, roughness: 0.38, metalness: 0.1, clearcoat: 0.7, clearcoatRoughness: 0.25 });
+  const lift = new THREE.Group(), arms = new THREE.Group(), blue = new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, color: 0x1b4f8f, roughness: 0.38, metalness: 0.1, clearcoat: 0.7, clearcoatRoughness: 0.25 });
   for (const s of [-1, 1]) {
     const x = MID + s * 4.5, z = -3.2;
     add(new RoundedBoxGeometry(0.16, 9, 0.95, 3, 0.04), blue, x + s * 0.3, 3.5, z, lift); for (const q of [-1, 1]) add(new RoundedBoxGeometry(0.62, 9, 0.12, 3, 0.03), blue, x, 3.5, z + q * 0.42, lift);
