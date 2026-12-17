@@ -5,12 +5,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildCar, bake, layout } from './car.js';
+import { buildCar, loadModel, bake, layout } from './car.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches || location.hash === '#still';
 
 /* ---------- opening hours, in the shop's own time zone ---------- */
 {
@@ -37,6 +37,7 @@ try {
 if (renderer) start().catch(e => { console.error(e); document.body.classList.add('flat'); });
 
 async function start() {
+  const loading = loadModel(renderer);
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
@@ -117,10 +118,11 @@ async function start() {
   });
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.repeat.set(3, 3);
 
-  const metal = (color, roughness, more) => new THREE.MeshPhysicalMaterial(Object.assign({ color, roughness, metalness: 1 }, more));
+  const both = THREE.DoubleSide, std = o => new THREE.MeshStandardMaterial(Object.assign({ side: both }, o)), coat = o => new THREE.MeshPhysicalMaterial(Object.assign({ side: both, clearcoat: 1 }, o));
+  const metal = (color, roughness, more) => std(Object.assign({ color, roughness, metalness: 1 }, more));
   const M = {
-    rubber: new THREE.MeshPhysicalMaterial({ color: 0x141416, roughness: 0.78, sheen: 0.4, sheenRoughness: 0.6, side: THREE.DoubleSide }),
-    rim: metal(0xe3e6ea, 0.2, { clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide }),
+    rubber: std({ color: 0x17171a, roughness: 0.76 }),
+    rim: coat({ color: 0xe3e6ea, roughness: 0.2, metalness: 1, clearcoatRoughness: 0.08 }),
     barrel: metal(0x8d9299, 0.34, { side: THREE.DoubleSide }),
     chrome: metal(0xf4f6f8, 0.07),
     steel: metal(0xb9bec5, 0.28),
@@ -128,12 +130,12 @@ async function start() {
     cast: metal(0x6a6662, 0.62, { bumpMap: grain, bumpScale: 1.2 }),
     alu: metal(0xd6d9dd, 0.36, { bumpMap: grain, bumpScale: 0.35 }),
     disc: metal(0xc9ccd1, 0.3, { bumpMap: rings, bumpScale: 0.25, roughnessMap: rings, emissive: 0xff4a06, emissiveMap: heatMap, emissiveIntensity: 0 }),
-    caliper: new THREE.MeshPhysicalMaterial({ color: 0xf2b50c, roughness: 0.34, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.1 }),
-    spring: new THREE.MeshPhysicalMaterial({ color: 0xf2b50c, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.12 }),
-    black: new THREE.MeshPhysicalMaterial({ color: 0x17181a, roughness: 0.5, clearcoat: 0.4 }),
-    pad: new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.95 }),
-    white: new THREE.MeshPhysicalMaterial({ color: 0xf6f4ef, roughness: 0.18, clearcoat: 1 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.13, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false })
+    caliper: coat({ color: 0xf2b50c, roughness: 0.34, metalness: 0.15, clearcoatRoughness: 0.1 }),
+    spring: coat({ color: 0xf2b50c, roughness: 0.36, clearcoatRoughness: 0.12 }),
+    black: coat({ color: 0x17181a, roughness: 0.5, clearcoat: 0.4 }),
+    pad: std({ color: 0x2a2420, roughness: 0.95 }),
+    white: coat({ color: 0xf6f4ef, roughness: 0.18 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.13, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true })
   };
 
   /* ---------- geometry helpers; every part turns around the X axis ---------- */
@@ -160,7 +162,7 @@ async function start() {
       uv.setXY(i, 1 - a / len, (r - r0) / (r1 - r0)); p.setZ(i, lift(r));
     }
     g.computeVertexNormals();
-    const m = new THREE.MeshPhysicalMaterial(Object.assign({ map: tex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }, mat));
+    const m = std(Object.assign({ map: tex, transparent: true, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2 }, mat));
     return new THREE.Mesh(g.rotateY(PI / 2), m);
   };
   const font = (w, s) => w + ' ' + s + 'px Archivo, Arial, sans-serif';
@@ -223,7 +225,7 @@ async function start() {
     }
     mesh(latheX([[0.066, 0.2], [0.066, 0.222], [0.058, 0.232], [0, 0.236]], 64), M.black, rim);
     const cap = canvasTex(256, 256, (c, w) => { c.fillStyle = '#f2b50c'; c.font = font(800, 190); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('C', w / 2, w / 2 + 10); }, true);
-    mesh(new THREE.CircleGeometry(0.05, 48).rotateY(PI / 2), new THREE.MeshStandardMaterial({ map: cap, transparent: true, roughness: 0.4 }), rim, 0.2385);
+    mesh(new THREE.CircleGeometry(0.05, 48).rotateY(PI / 2), std({ map: cap, transparent: true, forceSinglePass: true, roughness: 0.4 }), rim, 0.2385);
     mesh(cylX(0.007, 0.06, 12), M.black, rim, 0.27, 0.64, 0.0);
   }
 
@@ -317,8 +319,7 @@ async function start() {
   }
 
   coil.name = 'coil'; [tire, rim, disc, cal, hub, arm, coilLow, coilTop].forEach(g => bake(g, o => o.material.polygonOffset || o === spring || o.material.emissiveMap));
-  const bar = document.getElementById('bar');
-  const { car, spin: carSpin, hood, hatch, doorL, doorR, lights, pipe, flow, lift: posts, arms } = await buildCar(renderer, corner, M, f => bar.style.transform = 'scaleX(' + f + ')');
+  const { car, spin: carSpin, hood, hatch, doorL, doorR, lights, pipe, flow, lift: posts, arms } = await buildCar(renderer, corner, M, loading);
   scene.add(car, posts, arms);
   const under = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contact.material.clone()); under.rotation.x = -PI / 2; under.position.set(layout.MID, -0.997, -3.25); under.scale.set(8.4, 14, 1); scene.add(under);
   under.material.fragmentShader = 'varying vec2 v;uniform float o;void main(){vec2 q=max(abs(v)-vec2(.52,.66),0.)/vec2(.48,.34);float d=1.-smoothstep(0.,1.,length(q));gl_FragColor=vec4(.02,0.,0.,d*d*o);}';
