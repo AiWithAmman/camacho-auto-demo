@@ -327,6 +327,26 @@ async function start() {
   coil.name = 'coil'; [tire, rim, disc, cal, hub, arm, coilLow, coilTop].forEach(g => bake(g, o => o.material.polygonOffset || o === spring || o.material.emissiveMap));
   const { car, spin: carSpin, hood, hatch, doorL, doorR, lights, pipe, flow, lift: posts, arms } = await buildCar(renderer, corner, M, loading, warm);
   scene.add(car, posts, arms);
+
+  /* shop name on the nose, bent to follow the bumper */
+  {
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 2048; c.height = 192;
+    const draw = () => {
+      g.clearRect(0, 0, 2048, 192); g.fillStyle = '#16171a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '10px'; g.font = font(800, 140);
+      g.save(); g.translate(1024, 100); g.scale(1960 / g.measureText('CAMACHO AUTO SERVICE').width, 1); g.fillText('CAMACHO AUTO SERVICE', 5, 0); g.restore();
+    };
+    draw();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    if (document.fonts) document.fonts.load(font(800, 140)).then(() => { draw(); tex.needsUpdate = true; }).catch(() => {});
+    const shape = new THREE.PlaneGeometry(2.7, 0.2535, 48, 6), p = shape.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), h = p.getY(i), x2 = x * x;
+      p.setZ(i, 2.371 + 0.273 * h - 0.2 * h * h - 0.03 * x2 - 0.017 * x2 * x2);
+    }
+    shape.computeVertexNormals();
+    const badge = new THREE.Mesh(shape, std({ map: tex, transparent: true, forceSinglePass: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }));
+    badge.position.set(layout.MID, -0.15, 0); badge.receiveShadow = true; car.add(badge);
+  }
   const under = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contact.material.clone()); under.rotation.x = -PI / 2; under.position.set(layout.MID, -0.997, -3.25); under.scale.set(8.4, 14, 1); scene.add(under);
   under.material.fragmentShader = 'varying vec2 v;uniform float o;void main(){vec2 q=max(abs(v)-vec2(.52,.66),0.)/vec2(.48,.34);float d=1.-smoothstep(0.,1.,length(q));gl_FragColor=vec4(.02,0.,0.,d*d*o);}';
 
