@@ -160,6 +160,10 @@ tr.now th,tr.now td{font-weight:750}
   #reviews .acts{margin-top:12px}
   blockquote{margin-top:10px;padding-top:10px}
 }
+@media(min-width:821px) and (max-height:640px){
+  #prog a{padding:4px 0;font-size:0;line-height:0}
+  #home h1+p,#services h2+p,#reviews blockquote:last-of-type{display:none}
+}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *{transition:none!important}
