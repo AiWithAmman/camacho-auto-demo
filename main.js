@@ -19,6 +19,8 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
     .formatToParts(new Date()).forEach(p => parts[p.type] = p.value);
   const day = parts.weekday, now = +parts.hour + parts.minute / 60;
   const close = day === 'Sun' ? 0 : day === 'Sat' ? 14 : 18;
+  const today = document.querySelectorAll('#week li')[['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(day)];
+  if (today) today.className = 'now';
   document.querySelectorAll('#hours tr')[day === 'Sun' ? 2 : day === 'Sat' ? 1 : 0].className = 'now';
   document.getElementById('open').textContent =
     now >= 8 && now < close ? 'Open now until ' + (close - 12) + ' pm'
@@ -400,7 +402,8 @@ async function start() {
     { p: [2.35, 0.5, 1.75], t: [-0.02, 0.1, 0], bg: col(0x240a08), car: 14, sh: 3.6, tire: 9, rim: 8, heat: 1, spin: 7 },
     { p: [-2.0, 1.5, 5.2], t: [-0.55, 0.62, 0], bg: col(0x174a66), car: 14, sh: 3.6, tire: 9, rim: 8, spin: 0.2, bounce: 1 },
     { p: [13.8, 8.6, 13.2], m: [12, 10.5, 16], t: [-3.3, 0.8, -3.2], mt: [-2.56, 0.7, -3.2], bg: col(0x8a1c14), sh: 8, hood: 0.85, hatch: 0.9, door: 1, lamp: 0.6 },
-    { p: [-11, 2.3, 14.2], m: [-11.4, 5.4, 15.4], t: [-1.75, 0.15, -3.2], mt: [-2.56, 0.2, -3.2], bg: col(0xa3241a), sh: 8, lamp: 1 }
+    { p: [7.4, 2.6, -22.4], m: [6.4, 5.6, -22], t: [-2.75, 0.15, -3.2], mt: [-2.56, 0.2, -3.2], bg: col(0x260a08), sh: 8, lamp: 1 },
+    { p: [-11, 2.3, 14.2], m: [-11.4, 5.4, 15.4], t: [-1.35, 0.15, -3.2], mt: [-2.56, 0.2, -3.2], bg: col(0xa3241a), sh: 8, lamp: 1 }
   ].map(s => Object.assign({ tire: 0, rim: 0, disc: 0, cal: 0, coil: 0, hub: 0, heat: 0, spin: 0, bounce: 0, hot: 0, car: 0, cor: 0, eng: 0, hood: 0, hatch: 0, door: 0, post: 0, lamp: 0 }, s));
   const now = { p: new THREE.Vector3(), t: new THREE.Vector3(), bg: new THREE.Color() };
   const keys = ['tire', 'rim', 'disc', 'cal', 'coil', 'hub', 'heat', 'spin', 'bounce', 'car', 'cor', 'eng', 'sh', 'hot', 'hood', 'hatch', 'door', 'post', 'lamp'];
@@ -412,6 +415,7 @@ async function start() {
     if (i === 1) now.p.x += Math.sin(k * PI) * 13;
     if (i === 2) now.p.x += Math.sin(k * PI) * 5;
     if (i === 5) now.p.z += Math.sin(k * PI) * 4;
+    if (i === 7) now.p.x += Math.sin(k * PI) * 16;
     now.bg.lerpColors(a.bg, b.bg, k);
     keys.forEach(n => now[n] = a[n] + (b[n] - a[n]) * k);
   };
