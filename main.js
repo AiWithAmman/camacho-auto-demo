@@ -556,7 +556,7 @@ async function start() {
 
     /* drop resolution on slow devices instead of stuttering */
     if (!count++) document.body.classList.add('ready');
-    if (count > 90 && raw < 400) { slow = slow * 0.95 + raw * 0.05; if (count % 90 === 0 && Math.abs(vel) < 0.01 && slow > 24 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); if (ratio < 1.1) key.shadow.mapSize.set(1024, 1024); size(); } }
+    if (count > 90 && raw < 400) { slow = slow * 0.95 + raw * 0.05; if (count % 90 === 0 && Math.abs(vel) < 0.01 && slow > 24 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); if (ratio < 1.1 && key.shadow.map && key.shadow.mapSize.x > 1024) { key.shadow.mapSize.set(1024, 1024); key.shadow.map.dispose(); key.shadow.map = null; count = 1; } size(); } }
   }
   /* first, only what this screen shows */
   renderer.shadowMap.autoUpdate = false; frame(last);
