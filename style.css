@@ -20,6 +20,10 @@ a{color:inherit}
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .9s ease}
 .ready #scene{opacity:1}
 
+#load{position:fixed;right:var(--pad);bottom:40px;width:min(240px,40vw);height:4px;border-radius:2px;background:rgb(255 255 255/.25);overflow:hidden;transition:opacity .4s}
+#load i{display:block;height:100%;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .3s}
+.ready #load,.flat #load{opacity:0}
+
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #labels span{
   position:absolute;left:0;top:0;
