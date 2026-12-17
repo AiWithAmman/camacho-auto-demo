@@ -111,3 +111,8 @@ tr.now th,tr.now td{font-weight:750}
   html{scroll-behavior:auto}
   *{transition:none!important}
 }
+@media(min-width:821px) and (max-width:1060px){
+  nav{display:none}
+  h1+p,h2+p{max-width:16em}
+  h1{font-size:50px}
+}
