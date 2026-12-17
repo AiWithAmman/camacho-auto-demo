@@ -65,7 +65,7 @@ export async function loadModel(renderer) {
   draco.dispose(); ktx.dispose(); return gltf.scene;
 }
 
-export async function buildCar(renderer, corner, M, loading) {
+export async function buildCar(renderer, corner, M, loading, warm) {
   const car = new THREE.Group(), spin = [];
   const add = (g, m, x = 0, y = 0, z = 0, parent = car) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = !m.transparent; parent.add(o); return o; };
 
@@ -121,7 +121,7 @@ export async function buildCar(renderer, corner, M, loading) {
     pivot.position.copy(p); body.add(pivot); pivot.updateMatrixWorld(true); pivot.attach(o); return pivot;
   };
   const hood = hinge('BodyHood'), hatch = hinge('BodyRearPanelsColor1'), doorL = hinge('BodyDoorLColor1'), doorR = hinge('BodyDoorRColor1');
-  bake(model); [hood, hatch, doorL, doorR].forEach(h => bake(h));
+  bake(model); [hood, hatch, doorL, doorR].forEach(h => bake(h)); warm(car);
 
   /* ---------- exhaust, with heat travelling down the pipe ---------- */
   const c = document.createElement('canvas'); c.width = 512; c.height = 4;
