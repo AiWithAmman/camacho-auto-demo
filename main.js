@@ -7,6 +7,24 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildCar, loadModel, bake, layout } from './car.js';
 
+/* ---------- scroll progress: one bar per section, filling on the way to the next ---------- */
+{
+  const parts = [...document.querySelectorAll('main section')], bars = [], nav = document.createElement('nav'); let tops = [], end = 1;
+  nav.id = 'prog'; nav.setAttribute('aria-label', 'Page progress'); document.querySelector('main').before(nav);
+  parts.forEach(s => {
+    const a = document.createElement('a'), b = document.createElement('i'); a.href = '#' + s.id;
+    a.append(s.id[0].toUpperCase() + s.id.slice(1), b); nav.append(a); bars.push([a, b]);
+  });
+  const fill = () => bars.forEach(([a, b], i) => {
+    const y = scrollY + 1, last = i === parts.length - 1, to = last ? Math.max(end, tops[i] + 1) : tops[i + 1];
+    const f = last && y >= end ? 1 : Math.min(1, Math.max(0, (y - tops[i]) / (to - tops[i])));
+    b.style.setProperty('--f', f); a.classList.toggle('on', y >= tops[i] && (last || y < to));
+  });
+  const measure = () => { tops = parts.map(s => s.offsetTop); end = document.documentElement.scrollHeight - innerHeight; fill(); };
+  measure(); addEventListener('scroll', fill, { passive: true }); addEventListener('resize', measure); addEventListener('load', measure);
+  new ResizeObserver(measure).observe(document.querySelector('main'));
+}
+
 const PI = Math.PI, TAU = PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
