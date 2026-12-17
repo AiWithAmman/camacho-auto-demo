@@ -363,7 +363,7 @@ async function start() {
     }
     shape.computeVertexNormals();
     const badge = new THREE.Mesh(shape, std({ map: tex, transparent: true, forceSinglePass: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }));
-    badge.position.set(layout.MID, -0.15, 0); badge.receiveShadow = true; car.add(badge);
+    badge.position.set(layout.MID, -0.15, 0); badge.receiveShadow = true; car.add(badge); car.updateMatrixWorld(true); hood.attach(badge);
   }
   const under = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contact.material.clone()); under.rotation.x = -PI / 2; under.position.set(layout.MID, -0.997, -3.25); under.scale.set(8.4, 14, 1); scene.add(under);
   under.material.fragmentShader = 'varying vec2 v;uniform float o;void main(){vec2 q=max(abs(v)-vec2(.52,.66),0.)/vec2(.48,.34);float d=1.-smoothstep(0.,1.,length(q));gl_FragColor=vec4(.02,0.,0.,d*d*o);}';
